@@ -17,8 +17,8 @@ function parseId(raw: string): number {
 }
 
 function validateAmount(v: unknown): number {
-  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) {
-    throw new HttpError(422, "amount phải là số dương");
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v <= 0 || v > 1_000_000_000_000) {
+    throw new HttpError(422, "amount phải là số nguyên dương, tối đa 1.000 tỷ");
   }
   return v;
 }
@@ -57,11 +57,13 @@ async function readObject(req: IncomingMessage): Promise<Record<string, unknown>
   return body as Record<string, unknown>;
 }
 
-function intParam(q: URLSearchParams, name: string, def: number, max = Infinity): number {
+function intParam(q: URLSearchParams, name: string, def: number, min: number, max: number): number {
   const raw = q.get(name);
   if (raw === null) return def;
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < 0 || n > max) throw new HttpError(400, `${name} không hợp lệ`);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new HttpError(400, `${name} phải là số nguyên từ ${min} đến ${max}`);
+  }
   return n;
 }
 
@@ -100,8 +102,8 @@ export function createApp({ log = true } = {}): Server {
       // thêm id để thứ tự cố định khi phân trang
       const orderBy = `order by ${key} ${desc ? "desc" : "asc"}, id`;
 
-      const limit = intParam(query, "limit", 20, 100);
-      const offset = intParam(query, "offset", 0);
+      const limit = intParam(query, "limit", 20, 1, 100);
+      const offset = intParam(query, "offset", 0, 0, 1_000_000);
 
       const count = await pool.query<{ total: number }>(
         `select count(*) as total from expenses ${where}`,
@@ -167,7 +169,9 @@ export function createApp({ log = true } = {}): Server {
     // GET /reports/monthly?year=2026
     .get("/reports/monthly", async ({ res, query }) => {
       const year = query.get("year") ?? todayVN().slice(0, 4);
-      if (!/^\d{4}$/.test(year)) throw new HttpError(400, "year phải có dạng YYYY");
+      if (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 2100) {
+        throw new HttpError(400, "year phải từ 1900 đến 2100");
+      }
 
       // sum() trả về kiểu numeric → ép về bigint để nhận được number
       const { rows } = await pool.query(

@@ -41,12 +41,12 @@ npm install
 
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/expenses` | Danh sách. Query: `month=2026-11`, `category=food`, `sort=-amount` (`id`, `amount`, `date`; dấu `-` = giảm dần), `limit` (tối đa 100), `offset` |
-| POST | `/expenses` | Tạo mới: `{ "amount": 50000, "category": "food", "date": "2026-11-02" }`. `category`, `date` không bắt buộc |
+| GET | `/expenses` | Danh sách. Query: `month=2026-11`, `category=food`, `sort=-amount` (`id`, `amount`, `date`; dấu `-` = giảm dần), `limit` (1–100, mặc định 20), `offset` (0–1.000.000) |
+| POST | `/expenses` | Tạo mới: `{ "amount": 50000, "category": "food", "date": "2026-11-02" }`. `amount` là số nguyên dương (đồng), `category` và `date` không bắt buộc |
 | GET | `/expenses/:id` | Lấy một khoản chi |
 | PUT | `/expenses/:id` | Thay toàn bộ một khoản chi |
 | DELETE | `/expenses/:id` | Xoá |
-| GET | `/reports/monthly?year=2026` | Tổng chi và số khoản chi theo từng tháng trong năm |
+| GET | `/reports/monthly?year=2026` | Tổng chi và số khoản chi theo từng tháng trong năm (`year` 1900–2100, mặc định năm nay) |
 
 Ví dụ:
 

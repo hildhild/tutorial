@@ -96,6 +96,21 @@ test("GET /reports/monthly tính tổng theo tháng, chỉ trong năm được c
 
 // ----- Validate & lỗi -----
 
+test("[review 2 - lỗi 1] amount không phải số nguyên hoặc quá lớn → 422", async () => {
+  assert.equal((await send("POST", "/expenses", { amount: 0.5 })).status, 422);
+  assert.equal((await send("POST", "/expenses", { amount: 1e20 })).status, 422);
+});
+
+test("[review 2 - lỗi 2] year ngoài 1900–2100 → 400", async () => {
+  assert.equal((await fetch(`${base}/reports/monthly?year=0000`)).status, 400);
+  assert.equal((await fetch(`${base}/reports/monthly?year=2101`)).status, 400);
+});
+
+test("[review 2 - lỗi 3] offset quá lớn hoặc limit=0 → 400", async () => {
+  assert.equal((await fetch(`${base}/expenses?offset=1e20`)).status, 400);
+  assert.equal((await fetch(`${base}/expenses?limit=0`)).status, 400);
+});
+
 test("year sai → 400", async () => {
   assert.equal((await fetch(`${base}/reports/monthly?year=abc`)).status, 400);
 });
