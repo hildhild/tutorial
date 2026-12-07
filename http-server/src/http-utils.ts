@@ -17,7 +17,6 @@ export function sendNoContent(res: ServerResponse): void {
   res.end();
 }
 
-/** Đọc toàn bộ body dạng stream, giới hạn kích thước, rồi parse JSON. */
 export async function readJson<T = unknown>(req: IncomingMessage): Promise<T> {
   const type = req.headers["content-type"] ?? "";
   if (!type.includes("application/json")) {

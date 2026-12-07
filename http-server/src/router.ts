@@ -18,7 +18,6 @@ interface Route {
   handler: Handler;
 }
 
-/** Lỗi có kèm HTTP status, để handler ném ra và server trả về đúng mã. */
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -28,7 +27,6 @@ export class HttpError extends Error {
 export class Router {
   private routes: Route[] = [];
 
-  /** Đăng ký route, hỗ trợ tham số dạng "/expenses/:id". */
   add(method: string, path: string, handler: Handler): this {
     const keys: string[] = [];
     const source = path.replace(/:(\w+)/g, (_, key: string) => {
@@ -61,7 +59,6 @@ export class Router {
 
       const params: Params = {};
       route.keys.forEach((k, i) => {
-        // URL mã hoá sai (vd "%E0%A4%A") làm decodeURIComponent ném lỗi → lỗi của client → 400
         try { params[k] = decodeURIComponent(m[i + 1]); }
         catch { throw new HttpError(400, "URL không hợp lệ"); }
       });
@@ -69,7 +66,6 @@ export class Router {
       return;
     }
 
-    // Đúng path nhưng sai method → 405, không có path → 404
     throw pathMatched
       ? new HttpError(405, "Method không được hỗ trợ")
       : new HttpError(404, "Không có endpoint này");

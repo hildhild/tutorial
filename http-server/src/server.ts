@@ -5,10 +5,9 @@ const server = createApp();
 const PORT = Number(process.env.PORT ?? 3000);
 server.listen(PORT, () => console.log(`Chạy tại http://localhost:${PORT}`));
 
-// Graceful shutdown: ngừng nhận kết nối mới, chờ request đang chạy xong
+// Graceful shutdown
 function shutdown(signal: string) {
   console.log(`\n${signal}: đang tắt server...`);
-  // Đợi request đang chạy xong, rồi đóng các kết nối database, rồi mới thoát
   server.close(async () => {
     await pool.end();
     process.exit(0);

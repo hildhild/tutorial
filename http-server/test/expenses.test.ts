@@ -6,21 +6,17 @@ import type { Server } from "node:http";
 import { createApp } from "../src/app.js";
 import { pool } from "../src/db.js";
 
-// Test chạy trên database riêng expenses_test (xem .env.test), không đụng dữ liệu thật.
 let server: Server;
 let base: string;
 
-// Chạy 1 lần trước tất cả test: tạo bảng nếu chưa có
 before(async () => {
   await pool.query(await readFile(new URL("../schema.sql", import.meta.url), "utf8"));
 });
 
-// Chạy 1 lần sau tất cả test: đóng kết nối database, nếu không tiến trình test sẽ treo
 after(async () => {
   await pool.end();
 });
 
-// Mỗi test: xoá sạch bảng (và đếm id lại từ 1), tạo server mới, listen ở cổng ngẫu nhiên (port 0)
 beforeEach(async () => {
   await pool.query("truncate expenses restart identity");
   server = createApp({ log: false });
@@ -32,7 +28,6 @@ afterEach(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-// Helper gửi JSON cho gọn
 function send(method: string, path: string, body?: unknown) {
   return fetch(base + path, {
     method,
@@ -41,7 +36,7 @@ function send(method: string, path: string, body?: unknown) {
   });
 }
 
-// ---------- Luồng cơ bản ----------
+// ----- Luồng cơ bản -----
 
 test("POST tạo expense → 201, có id và header Location", async () => {
   const res = await send("POST", "/expenses", { amount: 50000, category: "food", date: "2026-11-02" });
@@ -73,7 +68,21 @@ test("GET /expenses lọc theo tháng và sắp xếp giảm dần", async () =>
   assert.deepEqual(data.items.map((e: { amount: number }) => e.amount), [300, 100]);
 });
 
-// ---------- Validate & lỗi ----------
+test("GET /expenses lọc theo category và phân trang bằng limit/offset", async () => {
+  for (const amount of [100, 200, 300, 400]) await send("POST", "/expenses", { amount, category: "food" });
+  await send("POST", "/expenses", { amount: 999, category: "rent" });
+
+  const data = await (await fetch(`${base}/expenses?category=food&sort=amount&limit=2&offset=1`)).json();
+  assert.equal(data.total, 4);
+  assert.deepEqual(data.items.map((e: { amount: number }) => e.amount), [200, 300]);
+});
+
+// ----- Validate & lỗi -----
+
+test("month hoặc sort sai → 400", async () => {
+  assert.equal((await fetch(`${base}/expenses?month=2026-13`)).status, 400);
+  assert.equal((await fetch(`${base}/expenses?sort=hack`)).status, 400);
+});
 
 test("amount âm → 422", async () => {
   const res = await send("POST", "/expenses", { amount: -5 });
@@ -94,7 +103,7 @@ test("endpoint không tồn tại → 404, sai method → 405", async () => {
   assert.equal((await send("PATCH", "/expenses")).status, 405);
 });
 
-// ---------- 4 lỗi từ code review: giữ test để chúng không quay lại ----------
+// ----- Các lỗi từ code review -----
 
 test("[lỗi 1] PUT validate thất bại thì dữ liệu cũ không bị đổi", async () => {
   await send("POST", "/expenses", { amount: 50000, category: "food", date: "2026-11-02" });
@@ -103,11 +112,11 @@ test("[lỗi 1] PUT validate thất bại thì dữ liệu cũ không bị đổ
   assert.equal(res.status, 422);
 
   const item = await (await fetch(`${base}/expenses/1`)).json();
-  assert.equal(item.amount, 50000); // không bị đổi thành 999
+  assert.equal(item.amount, 50000);
 });
 
 test("[lỗi 1b] POST thất bại không làm mất id", async () => {
-  await send("POST", "/expenses", { amount: -1 }); // bị từ chối
+  await send("POST", "/expenses", { amount: -1 });
   const item = await (await send("POST", "/expenses", { amount: 1000 })).json();
   assert.equal(item.id, 1);
 });
@@ -123,7 +132,7 @@ test("[lỗi 3] ngày không tồn tại bị từ chối, ngày nhuận hợp l
 });
 
 test("[lỗi 4] ngày mặc định theo giờ Việt Nam", async (t) => {
-  // Giả lập đồng hồ: 19h UTC ngày 7/12 = 2h sáng ngày 8/12 ở Việt Nam
+  // 19h UTC ngày 7/12 = 2h sáng ngày 8/12 ở VN
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-07T19:00:00Z") });
   const item = await (await send("POST", "/expenses", { amount: 1000 })).json();
   assert.equal(item.date, "2026-12-08");
