@@ -1,0 +1,10 @@
+{
+  // Chỉ dùng khi build: chỉ dịch src ra dist, không đụng tới test
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"]
+}
