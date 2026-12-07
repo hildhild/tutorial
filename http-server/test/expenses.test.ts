@@ -1,14 +1,28 @@
-import { test, beforeEach, afterEach } from "node:test";
+import { test, before, after, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { createApp } from "../src/app.js";
+import { pool } from "../src/db.js";
 
-// Mỗi test: tạo server mới (dữ liệu trống), listen ở cổng ngẫu nhiên (port 0), test xong thì đóng.
+// Test chạy trên database riêng expenses_test (xem .env.test), không đụng dữ liệu thật.
 let server: Server;
 let base: string;
 
+// Chạy 1 lần trước tất cả test: tạo bảng nếu chưa có
+before(async () => {
+  await pool.query(await readFile(new URL("../schema.sql", import.meta.url), "utf8"));
+});
+
+// Chạy 1 lần sau tất cả test: đóng kết nối database, nếu không tiến trình test sẽ treo
+after(async () => {
+  await pool.end();
+});
+
+// Mỗi test: xoá sạch bảng (và đếm id lại từ 1), tạo server mới, listen ở cổng ngẫu nhiên (port 0)
 beforeEach(async () => {
+  await pool.query("truncate expenses restart identity");
   server = createApp({ log: false });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   base = `http://localhost:${(server.address() as AddressInfo).port}`;

@@ -1,8 +1,9 @@
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { Router, HttpError } from "./router.js";
 import { readJson, sendJson, sendNoContent } from "./http-utils.js";
+import { pool } from "./db.js";
 
-// Dữ liệu tạm lưu trong bộ nhớ: mất khi restart, không chia sẻ giữa nhiều bản server (→ mục 7: database)
+// Một dòng trong bảng expenses (xem schema.sql)
 interface Expense {
   id: number;
   amount: number;
@@ -73,24 +74,15 @@ function intParam(q: URLSearchParams, name: string, def: number, max = Infinity)
 const SORTABLE = ["id", "amount", "date"] as const;
 type SortKey = (typeof SORTABLE)[number];
 
-/**
- * Tạo một server mới (chưa listen). Mỗi lần gọi có dữ liệu riêng,
- * nhờ vậy mỗi test bắt đầu với danh sách trống.
- */
+/** Tạo một server mới (chưa listen). Dữ liệu nằm trong PostgreSQL, kết nối qua pool trong db.ts. */
 export function createApp({ log = true } = {}): Server {
-  const expenses: Expense[] = [];
-  let nextId = 1;
-
-  function findExpense(id: number): Expense {
-    const item = expenses.find((e) => e.id === id);
-    if (!item) throw new HttpError(404, "Không tìm thấy");
-    return item;
-  }
-
   const router = new Router()
     // GET /expenses?month=2026-11&category=food&sort=-amount&limit=20&offset=0
-    .get("/expenses", ({ res, query }) => {
-      let list = [...expenses];
+    .get("/expenses", async ({ res, query }) => {
+      // Tạm thời: lấy hết rồi lọc/sắp xếp bằng JavaScript như cũ.
+      // Bước 2.5: chuyển phần lọc/sắp xếp/phân trang này xuống SQL (WHERE, ORDER BY, LIMIT/OFFSET).
+      const { rows } = await pool.query<Expense>("select * from expenses order by id");
+      let list = rows;
 
       const month = query.get("month");
       if (month !== null) {
@@ -120,41 +112,52 @@ export function createApp({ log = true } = {}): Server {
 
     .post("/expenses", async ({ req, res }) => {
       const body = await readObject(req);
-      // Validate hết trước, chỉ cấp id khi dữ liệu đã hợp lệ
-      const data = {
-        amount: validateAmount(body.amount),
-        category: validateCategory(body.category),
-        date: validateDate(body.date),
-      };
-      const item: Expense = { id: nextId++, ...data };
-      expenses.push(item);
+      // Validate hết trước, dữ liệu sai thì không gửi xuống database
+      const amount = validateAmount(body.amount);
+      const category = validateCategory(body.category);
+      const date = validateDate(body.date);
+
+      // $1, $2, $3 là chỗ trống; pg gửi giá trị riêng, KHÔNG nối vào chuỗi SQL → chống SQL injection.
+      // "returning *" = trả lại dòng vừa thêm (kèm id do database cấp).
+      const { rows } = await pool.query<Expense>(
+        "insert into expenses (amount, category, date) values ($1, $2, $3) returning *",
+        [amount, category, date],
+      );
+      const item = rows[0];
       res.setHeader("Location", `/expenses/${item.id}`);
       sendJson(res, 201, item);
     })
 
-    .get("/expenses/:id", ({ res, params }) => {
-      sendJson(res, 200, findExpense(parseId(params.id)));
+    .get("/expenses/:id", async ({ res, params }) => {
+      const id = parseId(params.id);
+      const { rows } = await pool.query<Expense>("select * from expenses where id = $1", [id]);
+      if (rows.length === 0) throw new HttpError(404, "Không tìm thấy");
+      sendJson(res, 200, rows[0]);
     })
 
     // PUT thay toàn bộ tài nguyên: client phải gửi đủ các trường bắt buộc
     .put("/expenses/:id", async ({ req, res, params }) => {
-      const item = findExpense(parseId(params.id));
+      const id = parseId(params.id);
       const body = await readObject(req);
-      // Validate hết rồi mới gán: nếu một trường sai thì dữ liệu cũ không bị đổi dở dang
-      const update = {
-        amount: validateAmount(body.amount),
-        category: validateCategory(body.category),
-        date: validateDate(body.date),
-      };
-      Object.assign(item, update);
-      sendJson(res, 200, item);
+      // Validate hết rồi mới update: một trường sai thì dữ liệu cũ không bị đổi
+      const amount = validateAmount(body.amount);
+      const category = validateCategory(body.category);
+      const date = validateDate(body.date);
+
+      const { rows } = await pool.query<Expense>(
+        "update expenses set amount = $1, category = $2, date = $3 where id = $4 returning *",
+        [amount, category, date, id],
+      );
+      // Không có dòng nào được update → id không tồn tại
+      if (rows.length === 0) throw new HttpError(404, "Không tìm thấy");
+      sendJson(res, 200, rows[0]);
     })
 
-    .delete("/expenses/:id", ({ res, params }) => {
+    .delete("/expenses/:id", async ({ res, params }) => {
       const id = parseId(params.id);
-      const i = expenses.findIndex((e) => e.id === id);
-      if (i === -1) throw new HttpError(404, "Không tìm thấy");
-      expenses.splice(i, 1);
+      // rowCount = số dòng bị xoá
+      const { rowCount } = await pool.query("delete from expenses where id = $1", [id]);
+      if (rowCount === 0) throw new HttpError(404, "Không tìm thấy");
       sendNoContent(res);
     });
 

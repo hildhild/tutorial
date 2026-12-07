@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file=.env dist/server.js",
     "dev": "tsx watch --env-file=.env src/server.ts",
-    "test": "node --import tsx --test test/*.test.ts",
+    "test": "node --env-file=.env.test --import tsx --test test/*.test.ts",
     "typecheck": "tsc"
   },
   "devDependencies": {
