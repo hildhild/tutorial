@@ -40,10 +40,23 @@ function validateCategory(v: unknown): string {
   return v.trim();
 }
 
+// Ngày hôm nay theo giờ Việt Nam ("sv-SE" cho ra đúng dạng YYYY-MM-DD).
+// Không dùng toISOString() vì nó lấy giờ UTC: từ 0h–7h sáng ở VN sẽ ra ngày hôm qua.
+function todayVN(): string {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+}
+
 function validateDate(v: unknown): string {
-  if (v === undefined) return new Date().toISOString().slice(0, 10);
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) {
-    throw new HttpError(422, "date phải có dạng YYYY-MM-DD");
+  if (v === undefined) return todayVN();
+  // Đổi ngược ngày ra chuỗi để so: "2026-02-30" sẽ thành "2026-03-02" → không khớp → bị từ chối
+  const d = new Date(`${v}T00:00:00Z`);
+  if (
+    typeof v !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(v) ||
+    Number.isNaN(d.getTime()) ||
+    d.toISOString().slice(0, 10) !== v
+  ) {
+    throw new HttpError(422, "date phải là ngày hợp lệ dạng YYYY-MM-DD");
   }
   return v;
 }
@@ -102,12 +115,13 @@ const router = new Router()
 
   .post("/expenses", async ({ req, res }) => {
     const body = await readObject(req);
-    const item: Expense = {
-      id: nextId++,
+    // Validate hết trước, chỉ cấp id khi dữ liệu đã hợp lệ
+    const data = {
       amount: validateAmount(body.amount),
       category: validateCategory(body.category),
       date: validateDate(body.date),
     };
+    const item: Expense = { id: nextId++, ...data };
     expenses.push(item);
     res.setHeader("Location", `/expenses/${item.id}`);
     sendJson(res, 201, item);
@@ -121,9 +135,13 @@ const router = new Router()
   .put("/expenses/:id", async ({ req, res, params }) => {
     const item = findExpense(parseId(params.id));
     const body = await readObject(req);
-    item.amount = validateAmount(body.amount);
-    item.category = validateCategory(body.category);
-    item.date = validateDate(body.date);
+    // Validate hết rồi mới gán: nếu một trường sai thì dữ liệu cũ không bị đổi dở dang
+    const update = {
+      amount: validateAmount(body.amount),
+      category: validateCategory(body.category),
+      date: validateDate(body.date),
+    };
+    Object.assign(item, update);
     sendJson(res, 200, item);
   })
 

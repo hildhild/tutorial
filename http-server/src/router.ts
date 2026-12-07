@@ -28,7 +28,7 @@ export class HttpError extends Error {
 export class Router {
   private routes: Route[] = [];
 
-  /** Đăng ký route, hỗ trợ tham số dạng "/todos/:id". */
+  /** Đăng ký route, hỗ trợ tham số dạng "/expenses/:id". */
   add(method: string, path: string, handler: Handler): this {
     const keys: string[] = [];
     const source = path.replace(/:(\w+)/g, (_, key: string) => {
@@ -60,7 +60,11 @@ export class Router {
       if (route.method !== req.method) continue;
 
       const params: Params = {};
-      route.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+      route.keys.forEach((k, i) => {
+        // URL mã hoá sai (vd "%E0%A4%A") làm decodeURIComponent ném lỗi → lỗi của client → 400
+        try { params[k] = decodeURIComponent(m[i + 1]); }
+        catch { throw new HttpError(400, "URL không hợp lệ"); }
+      });
       await route.handler({ req, res, params, query: url.searchParams });
       return;
     }
