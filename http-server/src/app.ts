@@ -162,6 +162,25 @@ export function createApp({ log = true } = {}): Server {
       const { rowCount } = await pool.query("delete from expenses where id = $1", [id]);
       if (rowCount === 0) throw new HttpError(404, "Không tìm thấy");
       sendNoContent(res);
+    })
+
+    // GET /reports/monthly?year=2026
+    .get("/reports/monthly", async ({ res, query }) => {
+      const year = query.get("year") ?? todayVN().slice(0, 4);
+      if (!/^\d{4}$/.test(year)) throw new HttpError(400, "year phải có dạng YYYY");
+
+      // sum() trả về kiểu numeric → ép về bigint để nhận được number
+      const { rows } = await pool.query(
+        `select to_char(date, 'YYYY-MM') as month,
+                count(*) as count,
+                sum(amount)::bigint as total
+         from expenses
+         where date >= $1::date and date < $1::date + interval '1 year'
+         group by month
+         order by month`,
+        [`${year}-01-01`],
+      );
+      sendJson(res, 200, { year: Number(year), months: rows });
     });
 
   return createServer(async (req, res) => {

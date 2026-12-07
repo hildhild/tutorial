@@ -77,7 +77,28 @@ test("GET /expenses lọc theo category và phân trang bằng limit/offset", as
   assert.deepEqual(data.items.map((e: { amount: number }) => e.amount), [200, 300]);
 });
 
+test("GET /reports/monthly tính tổng theo tháng, chỉ trong năm được chọn", async () => {
+  await send("POST", "/expenses", { amount: 100, date: "2026-01-05" });
+  await send("POST", "/expenses", { amount: 200, date: "2026-01-20" });
+  await send("POST", "/expenses", { amount: 50, date: "2026-03-01" });
+  await send("POST", "/expenses", { amount: 999, date: "2025-12-31" });
+
+  const res = await fetch(`${base}/reports/monthly?year=2026`);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    year: 2026,
+    months: [
+      { month: "2026-01", count: 2, total: 300 },
+      { month: "2026-03", count: 1, total: 50 },
+    ],
+  });
+});
+
 // ----- Validate & lỗi -----
+
+test("year sai → 400", async () => {
+  assert.equal((await fetch(`${base}/reports/monthly?year=abc`)).status, 400);
+});
 
 test("month hoặc sort sai → 400", async () => {
   assert.equal((await fetch(`${base}/expenses?month=2026-13`)).status, 400);
