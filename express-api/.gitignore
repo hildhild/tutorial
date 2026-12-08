@@ -1,0 +1,7 @@
+src/generated/
+
+# Skill cho AI agent do Prisma CLI cài thêm
+.agents/
+.claude/
+.windsurf/
+skills-lock.json

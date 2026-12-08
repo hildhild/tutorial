@@ -1,0 +1,20 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Expense {
+  id       Int      @id @default(autoincrement())
+  amount   BigInt
+  category String   @default("other")
+  date     DateTime @db.Date
+
+  @@index([date])
+  @@map("expenses")
+}
