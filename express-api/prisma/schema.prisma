@@ -9,12 +9,24 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  expenses     Expense[]
+
+  @@map("users")
+}
+
 model Expense {
   id       Int      @id @default(autoincrement())
   amount   BigInt
   category String   @default("other")
   date     DateTime @db.Date
+  userId   Int      @map("user_id")
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([date])
+  @@index([userId, date])
   @@map("expenses")
 }
