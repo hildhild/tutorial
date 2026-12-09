@@ -1,12 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
+import { todayVN } from "../lib/date.js";
 
 export const expensesRouter = Router();
-
-function todayVN() {
-  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
-}
 
 const expenseSchema = z.object({
   amount: z.number().int().positive().max(1_000_000_000_000),

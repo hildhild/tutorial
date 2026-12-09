@@ -1,6 +1,7 @@
 import express from "express";
 import { authRouter } from "./routes/auth.js";
 import { expensesRouter } from "./routes/expenses.js";
+import { reportsRouter } from "./routes/reports.js";
 import { requireAuth } from "./middleware/auth.js";
 
 export function createApp() {
@@ -13,6 +14,7 @@ export function createApp() {
 
   app.use("/auth", authRouter);
   app.use("/expenses", requireAuth, expensesRouter);
+  app.use("/reports", requireAuth, reportsRouter);
 
   return app;
 }
