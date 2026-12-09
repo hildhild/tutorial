@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { config } from "../config.js";
 import { prisma } from "../lib/prisma.js";
+import { requireAuth } from "../middleware/auth.js";
 import { Prisma } from "../generated/prisma/client.js";
 
 export const authRouter = Router();
@@ -95,6 +96,14 @@ authRouter.post("/refresh", async (req, res) => {
     data: { revokedAt: new Date() },
   });
   res.json(await issueTokens(stored.userId));
+});
+
+authRouter.get("/me", requireAuth, async (_req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: res.locals.userId },
+    select: { id: true, email: true, createdAt: true },
+  });
+  res.json(user);
 });
 
 authRouter.post("/logout", async (req, res) => {
