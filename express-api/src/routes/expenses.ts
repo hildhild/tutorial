@@ -44,12 +44,48 @@ expensesRouter.post("/", async (req, res) => {
   res.status(201).json(toJson(expense));
 });
 
-expensesRouter.get("/", async (_req, res) => {
-  const expenses = await prisma.expense.findMany({
-    where: { userId: res.locals.userId },
-    orderBy: { id: "asc" },
+const listQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "month phải có dạng YYYY-MM").optional(),
+  category: z.string().trim().min(1).optional(),
+  sort: z.enum(["id", "-id", "amount", "-amount", "date", "-date"]).default("id"),
+});
+
+expensesRouter.get("/", async (req, res) => {
+  const parsed = listQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: z.prettifyError(parsed.error) });
+    return;
+  }
+  const { page, limit, month, category, sort } = parsed.data;
+
+  let date;
+  if (month) {
+    const start = new Date(`${month}-01T00:00:00Z`);
+    const end = new Date(start);
+    end.setUTCMonth(end.getUTCMonth() + 1);
+    date = { gte: start, lt: end };
+  }
+  const where = { userId: res.locals.userId, category, date };
+
+  const desc = sort.startsWith("-");
+  const key = (desc ? sort.slice(1) : sort) as "id" | "amount" | "date";
+
+  const [expenses, total] = await Promise.all([
+    prisma.expense.findMany({
+      where,
+      orderBy: [{ [key]: desc ? "desc" : "asc" }, { id: "asc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.expense.count({ where }),
+  ]);
+
+  res.json({
+    data: expenses.map(toJson),
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   });
-  res.json(expenses.map(toJson));
 });
 
 const idSchema = z.coerce.number().int().positive().max(2_147_483_647);
