@@ -7,6 +7,7 @@ import { config } from "../config.js";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/http-error.js";
 import { requireAuth } from "../middleware/auth.js";
+import { authLimiter } from "../middleware/rate-limit.js";
 import { Prisma } from "../generated/prisma/client.js";
 
 export const authRouter = Router();
@@ -18,7 +19,7 @@ const credentialsSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
-authRouter.post("/register", async (req, res) => {
+authRouter.post("/register", authLimiter, async (req, res) => {
   const { email, password } = credentialsSchema.parse(req.body);
   const passwordHash = await argon2.hash(password);
 
@@ -37,7 +38,7 @@ authRouter.post("/register", async (req, res) => {
   }
 });
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", authLimiter, async (req, res) => {
   const { email, password } = credentialsSchema.parse(req.body);
 
   const user = await prisma.user.findUnique({
