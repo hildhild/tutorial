@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { todayVN } from "../lib/date.js";
+import { parseQuery } from "../lib/validate.js";
 
 export const reportsRouter = Router();
 
@@ -10,12 +11,7 @@ const monthlyQuerySchema = z.object({
 });
 
 reportsRouter.get("/monthly", async (req, res) => {
-  const parsed = monthlyQuerySchema.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: z.prettifyError(parsed.error) });
-    return;
-  }
-  const { year } = parsed.data;
+  const { year } = parseQuery(monthlyQuerySchema, req.query);
   const start = `${year}-01-01`;
 
   const rows = await prisma.$queryRaw<{ month: string; count: bigint; total: bigint }[]>`

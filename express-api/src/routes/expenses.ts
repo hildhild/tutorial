@@ -2,6 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { todayVN } from "../lib/date.js";
+import { HttpError } from "../lib/http-error.js";
+import { parseQuery } from "../lib/validate.js";
 
 export const expensesRouter = Router();
 
@@ -23,12 +25,7 @@ function toJson(e: ExpenseRow) {
 }
 
 expensesRouter.post("/", async (req, res) => {
-  const parsed = expenseSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(422).json({ error: z.prettifyError(parsed.error) });
-    return;
-  }
-  const { amount, category, date } = parsed.data;
+  const { amount, category, date } = expenseSchema.parse(req.body);
 
   const expense = await prisma.expense.create({
     data: {
@@ -50,12 +47,7 @@ const listQuerySchema = z.object({
 });
 
 expensesRouter.get("/", async (req, res) => {
-  const parsed = listQuerySchema.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: z.prettifyError(parsed.error) });
-    return;
-  }
-  const { page, limit, month, category, sort } = parsed.data;
+  const { page, limit, month, category, sort } = parseQuery(listQuerySchema, req.query);
 
   let date;
   if (month) {
@@ -89,32 +81,21 @@ const idSchema = z.coerce.number().int().positive().max(2_147_483_647);
 
 async function findOwned(rawId: string, userId: number) {
   const id = idSchema.safeParse(rawId);
-  if (!id.success) return null;
-  return prisma.expense.findFirst({ where: { id: id.data, userId } });
+  const expense = id.success
+    ? await prisma.expense.findFirst({ where: { id: id.data, userId } })
+    : null;
+  if (!expense) throw new HttpError(404, "Không tìm thấy khoản chi");
+  return expense;
 }
 
 expensesRouter.get("/:id", async (req, res) => {
   const expense = await findOwned(req.params.id, res.locals.userId);
-  if (!expense) {
-    res.status(404).json({ error: "Không tìm thấy khoản chi" });
-    return;
-  }
   res.json(toJson(expense));
 });
 
 expensesRouter.put("/:id", async (req, res) => {
   const expense = await findOwned(req.params.id, res.locals.userId);
-  if (!expense) {
-    res.status(404).json({ error: "Không tìm thấy khoản chi" });
-    return;
-  }
-
-  const parsed = expenseSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(422).json({ error: z.prettifyError(parsed.error) });
-    return;
-  }
-  const { amount, category, date } = parsed.data;
+  const { amount, category, date } = expenseSchema.parse(req.body);
 
   const updated = await prisma.expense.update({
     where: { id: expense.id },
@@ -125,11 +106,6 @@ expensesRouter.put("/:id", async (req, res) => {
 
 expensesRouter.delete("/:id", async (req, res) => {
   const expense = await findOwned(req.params.id, res.locals.userId);
-  if (!expense) {
-    res.status(404).json({ error: "Không tìm thấy khoản chi" });
-    return;
-  }
-
   await prisma.expense.delete({ where: { id: expense.id } });
   res.status(204).end();
 });

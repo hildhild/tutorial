@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { config } from "../config.js";
 import { prisma } from "../lib/prisma.js";
+import { HttpError } from "../lib/http-error.js";
 import { requireAuth } from "../middleware/auth.js";
 import { Prisma } from "../generated/prisma/client.js";
 
@@ -18,13 +19,7 @@ const credentialsSchema = z.object({
 });
 
 authRouter.post("/register", async (req, res) => {
-  const parsed = credentialsSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(422).json({ error: z.prettifyError(parsed.error) });
-    return;
-  }
-  const { email, password } = parsed.data;
-
+  const { email, password } = credentialsSchema.parse(req.body);
   const passwordHash = await argon2.hash(password);
 
   try {
@@ -36,20 +31,14 @@ authRouter.post("/register", async (req, res) => {
   } catch (err) {
     // P2002 = vi phạm @unique (email đã tồn tại)
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      res.status(409).json({ error: "Email đã được đăng ký" });
-      return;
+      throw new HttpError(409, "Email đã được đăng ký");
     }
     throw err;
   }
 });
 
 authRouter.post("/login", async (req, res) => {
-  const parsed = credentialsSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(422).json({ error: z.prettifyError(parsed.error) });
-    return;
-  }
-  const { email, password } = parsed.data;
+  const { email, password } = credentialsSchema.parse(req.body);
 
   const user = await prisma.user.findUnique({
     where: { email },
@@ -57,8 +46,7 @@ authRouter.post("/login", async (req, res) => {
   });
 
   if (!user || !(await argon2.verify(user.passwordHash, password))) {
-    res.status(401).json({ error: "Email hoặc mật khẩu không đúng" });
-    return;
+    throw new HttpError(401, "Email hoặc mật khẩu không đúng");
   }
 
   res.json(await issueTokens(user.id));
@@ -67,19 +55,14 @@ authRouter.post("/login", async (req, res) => {
 const refreshSchema = z.object({ refreshToken: z.string().min(1) });
 
 authRouter.post("/refresh", async (req, res) => {
-  const parsed = refreshSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(422).json({ error: z.prettifyError(parsed.error) });
-    return;
-  }
+  const { refreshToken } = refreshSchema.parse(req.body);
 
   const stored = await prisma.refreshToken.findUnique({
-    where: { tokenHash: sha256(parsed.data.refreshToken) },
+    where: { tokenHash: sha256(refreshToken) },
   });
 
   if (!stored || stored.expiresAt < new Date()) {
-    res.status(401).json({ error: "Refresh token không hợp lệ" });
-    return;
+    throw new HttpError(401, "Refresh token không hợp lệ");
   }
 
   if (stored.revokedAt) {
@@ -87,8 +70,7 @@ authRouter.post("/refresh", async (req, res) => {
       where: { userId: stored.userId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
-    res.status(401).json({ error: "Refresh token không hợp lệ" });
-    return;
+    throw new HttpError(401, "Refresh token không hợp lệ");
   }
 
   await prisma.refreshToken.update({
@@ -107,14 +89,10 @@ authRouter.get("/me", requireAuth, async (_req, res) => {
 });
 
 authRouter.post("/logout", async (req, res) => {
-  const parsed = refreshSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(422).json({ error: z.prettifyError(parsed.error) });
-    return;
-  }
+  const { refreshToken } = refreshSchema.parse(req.body);
 
   await prisma.refreshToken.updateMany({
-    where: { tokenHash: sha256(parsed.data.refreshToken), revokedAt: null },
+    where: { tokenHash: sha256(refreshToken), revokedAt: null },
     data: { revokedAt: new Date() },
   });
   res.status(204).end();
