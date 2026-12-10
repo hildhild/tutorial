@@ -6,7 +6,7 @@ export const notFound: RequestHandler = (_req, _res, next) => {
   next(new HttpError(404, "Không tìm thấy đường dẫn"));
 };
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof HttpError) {
     res.status(err.status).json({ error: err.message });
     return;
@@ -24,6 +24,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  console.error(err);
+  req.log.error({ err }, "Lỗi không mong đợi");
   res.status(500).json({ error: "Lỗi máy chủ" });
 };

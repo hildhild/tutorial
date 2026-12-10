@@ -1,6 +1,9 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import { pinoHttp } from "pino-http";
+import { logger } from "./lib/logger.js";
+import { prisma } from "./lib/prisma.js";
 import { config } from "./config.js";
 import { globalLimiter } from "./middleware/rate-limit.js";
 import { authRouter } from "./routes/auth.js";
@@ -11,14 +14,22 @@ import { errorHandler, notFound } from "./middleware/error.js";
 
 export function createApp() {
   const app = express();
+  app.use(pinoHttp({ logger }));
   app.use(helmet());
+
+  app.get("/health", async (req, res) => {
+    try {
+      await prisma.$queryRaw`select 1`;
+      res.json({ status: "ok", db: "ok" });
+    } catch (err) {
+      req.log.error({ err }, "Health check: không kết nối được database");
+      res.status(503).json({ status: "error", db: "down" });
+    }
+  });
+
   app.use(cors({ origin: config.CORS_ORIGIN }));
   app.use(globalLimiter);
   app.use(express.json({ limit: "1mb" }));
-
-  app.get("/health", (_req, res) => {
-    res.json({ status: "ok" });
-  });
 
   app.use("/auth", authRouter);
   app.use("/expenses", requireAuth, expensesRouter);
