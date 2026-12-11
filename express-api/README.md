@@ -30,7 +30,7 @@ DATABASE_URL='<External Database URL>?sslmode=require' npx prisma migrate deploy
 
 ## Chạy khi phát triển
 
-Yêu cầu: Node.js 20+, Docker.
+Yêu cầu: Node.js 24, Docker.
 
 ```bash
 # 1. PostgreSQL ở cổng 5433, tạo 2 database: dev và test
