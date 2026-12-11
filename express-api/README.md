@@ -52,6 +52,7 @@ npx dotenv run -f .env.test -- npx prisma migrate deploy
 | `npm run dev` | Chạy ở http://localhost:3000, tự restart khi sửa code |
 | `npm test` | Integration test (database `expense_api_test`) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
+| `npm run lint` | Kiểm tra code bằng ESLint |
 | `npm run db:migrate` | Tạo và áp dụng migration sau khi sửa `prisma/schema.prisma` |
 | `npm run db:generate` | Tạo lại Prisma client |
 | `npm run build && npm start` | Build ra `dist/` rồi chạy |
