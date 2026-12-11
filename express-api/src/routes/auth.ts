@@ -102,6 +102,7 @@ authRouter.post("/logout", tokenLimiter, async (req, res) => {
 
 async function issueTokens(userId: number) {
   const accessToken = jwt.sign({ sub: String(userId) }, config.JWT_SECRET, {
+    algorithm: "HS256",
     expiresIn: config.JWT_EXPIRES_IN,
   });
 

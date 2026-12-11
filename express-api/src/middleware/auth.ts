@@ -18,7 +18,9 @@ export const requireAuth: RequestHandler = (req, res, next) => {
   }
 
   try {
-    const payload = jwt.verify(header.slice(7), config.JWT_SECRET) as jwt.JwtPayload;
+    const payload = jwt.verify(header.slice(7), config.JWT_SECRET, {
+      algorithms: ["HS256"],
+    }) as jwt.JwtPayload;
     res.locals.userId = Number(payload.sub);
   } catch {
     throw new HttpError(401, "Access token không hợp lệ hoặc đã hết hạn");

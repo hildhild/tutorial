@@ -50,6 +50,14 @@ test("/auth/me: thiếu token → 401, token sai → 401, token đúng → 200",
   assert.equal(res.body.email, "an@mail.com");
 });
 
+test("token dùng thuật toán khác HS256 (alg: none) → 401", async () => {
+  await registerAndLogin("an@mail.com");
+  const encode = (obj: object) => Buffer.from(JSON.stringify(obj)).toString("base64url");
+  const forged = `${encode({ alg: "none", typ: "JWT" })}.${encode({ sub: "1" })}.`;
+
+  assert.equal((await request("GET", "/auth/me", { token: forged })).status, 401);
+});
+
 test("refresh: cấp cặp token mới, token cũ không dùng lại được", async () => {
   const { refreshToken: rt1 } = await registerAndLogin("an@mail.com");
 
