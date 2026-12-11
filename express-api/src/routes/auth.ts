@@ -87,6 +87,7 @@ authRouter.get("/me", requireAuth, async (_req, res) => {
     where: { id: res.locals.userId },
     select: { id: true, email: true, createdAt: true },
   });
+  if (!user) throw new HttpError(401, "Tài khoản không còn tồn tại");
   res.json(user);
 });
 

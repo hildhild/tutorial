@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setupTestServer } from "./helpers.js";
+import { prisma } from "../src/lib/prisma.js";
 
 const { request, registerAndLogin } = setupTestServer();
 
@@ -48,6 +49,14 @@ test("/auth/me: thiếu token → 401, token sai → 401, token đúng → 200",
   const res = await request("GET", "/auth/me", { token: accessToken });
   assert.equal(res.status, 200);
   assert.equal(res.body.email, "an@mail.com");
+});
+
+test("/auth/me: user đã bị xóa nhưng token còn hạn → 401", async () => {
+  const { accessToken } = await registerAndLogin("an@mail.com");
+  await prisma.user.delete({ where: { email: "an@mail.com" } });
+
+  const res = await request("GET", "/auth/me", { token: accessToken });
+  assert.equal(res.status, 401);
 });
 
 test("token dùng thuật toán khác HS256 (alg: none) → 401", async () => {
