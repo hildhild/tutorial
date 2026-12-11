@@ -1,0 +1,50 @@
+import { after, afterEach, beforeEach } from "node:test";
+import { once } from "node:events";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createApp } from "../src/app.js";
+import { prisma } from "../src/lib/prisma.js";
+
+type Options = { body?: unknown; token?: string };
+
+export function setupTestServer() {
+  let server: Server;
+  let base = "";
+
+  beforeEach(async () => {
+    await prisma.$executeRaw`truncate users, expenses, refresh_tokens restart identity cascade`;
+    server = createApp().listen(0);
+    await once(server, "listening");
+    base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  });
+
+  afterEach(async () => {
+    server.close();
+    await once(server, "close");
+  });
+
+  after(async () => {
+    await prisma.$disconnect();
+  });
+
+  async function request(method: string, path: string, { body, token }: Options = {}) {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(base + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  }
+
+  async function registerAndLogin(email: string, password = "matkhau123") {
+    await request("POST", "/auth/register", { body: { email, password } });
+    const res = await request("POST", "/auth/login", { body: { email, password } });
+    return res.body as { accessToken: string; refreshToken: string };
+  }
+
+  return { request, registerAndLogin };
+}
