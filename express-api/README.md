@@ -126,7 +126,8 @@ prisma/migrations/        Migration SQL do Prisma tạo
 src/server.ts             Khởi động, graceful shutdown
 src/app.ts                Ghép middleware và router
 src/config.ts             Đọc và kiểm tra biến môi trường bằng Zod
-src/routes/               auth, expenses, reports
+src/routes/               auth, reports (route gọi thẳng Prisma)
+src/modules/expenses/     Chia lớp: routes → controller → service → repository, schema Zod
 src/middleware/           requireAuth, xử lý lỗi, rate limit
 src/lib/                  prisma, logger, HttpError, parseQuery, todayVN
 test/                     Integration test (node:test + fetch)

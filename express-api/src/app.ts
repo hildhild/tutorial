@@ -7,7 +7,7 @@ import { prisma } from "./lib/prisma.js";
 import { config } from "./config.js";
 import { globalLimiter } from "./middleware/rate-limit.js";
 import { authRouter } from "./routes/auth.js";
-import { expensesRouter } from "./routes/expenses.js";
+import { expensesRouter } from "./modules/expenses/expenses.routes.js";
 import { reportsRouter } from "./routes/reports.js";
 import { requireAuth } from "./middleware/auth.js";
 import { errorHandler, notFound } from "./middleware/error.js";
