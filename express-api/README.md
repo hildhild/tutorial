@@ -4,6 +4,8 @@
 
 REST API quản lý chi tiêu cá nhân: đăng ký/đăng nhập bằng JWT, mỗi người chỉ thấy khoản chi của mình.
 
+Demo: https://express-api-1kpl.onrender.com/health (server free ngủ sau 15 phút, lần gọi đầu chờ khoảng 30–60 giây)
+
 Express 5 · TypeScript · Zod · Prisma 7 · PostgreSQL · Argon2 · Pino · node:test · Docker
 
 ## Chạy nhanh bằng Docker
