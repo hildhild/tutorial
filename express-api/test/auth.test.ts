@@ -73,6 +73,16 @@ test("dùng lại token cũ → thu hồi luôn token mới (reuse detection)", 
   assert.equal(res.status, 401);
 });
 
+test("hai request refresh cùng lúc bằng một token → chỉ một request thành công", async () => {
+  const { refreshToken } = await registerAndLogin("an@mail.com");
+
+  const results = await Promise.all([
+    request("POST", "/auth/refresh", { body: { refreshToken } }),
+    request("POST", "/auth/refresh", { body: { refreshToken } }),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 401]);
+});
+
 test("logout → 204, sau đó refresh bằng token đó → 401", async () => {
   const { refreshToken } = await registerAndLogin("an@mail.com");
 

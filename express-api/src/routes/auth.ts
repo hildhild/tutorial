@@ -66,7 +66,12 @@ authRouter.post("/refresh", async (req, res) => {
     throw new HttpError(401, "Refresh token không hợp lệ");
   }
 
-  if (stored.revokedAt) {
+  const { count } = await prisma.refreshToken.updateMany({
+    where: { id: stored.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+
+  if (count === 0) {
     await prisma.refreshToken.updateMany({
       where: { userId: stored.userId, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -74,10 +79,6 @@ authRouter.post("/refresh", async (req, res) => {
     throw new HttpError(401, "Refresh token không hợp lệ");
   }
 
-  await prisma.refreshToken.update({
-    where: { id: stored.id },
-    data: { revokedAt: new Date() },
-  });
   res.json(await issueTokens(stored.userId));
 });
 
