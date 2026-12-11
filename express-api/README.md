@@ -84,7 +84,7 @@ Các route có 🔒 cần header `Authorization: Bearer <accessToken>`.
 | POST | `/auth/logout` | `{ refreshToken }` | Thu hồi refresh token → 204 |
 | GET | `/auth/me` 🔒 | | Thông tin người đang đăng nhập |
 
-`password` 8–128 ký tự. Access token sống 15 phút, refresh token 7 ngày. `/login` và `/register` giới hạn 5 lần / 15 phút / IP.
+`password` 8–128 ký tự. Access token sống 15 phút, refresh token 7 ngày. Rate limit theo IP: `/login` 5 lần sai / 15 phút (đăng nhập đúng không bị tính), `/register` 10 lần / giờ, `/refresh` và `/logout` 30 lần / 15 phút, toàn app 300 request / 15 phút.
 
 ### Expenses 🔒
 

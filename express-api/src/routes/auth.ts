@@ -7,7 +7,7 @@ import { config } from "../config.js";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/http-error.js";
 import { requireAuth } from "../middleware/auth.js";
-import { authLimiter } from "../middleware/rate-limit.js";
+import { loginLimiter, registerLimiter, tokenLimiter } from "../middleware/rate-limit.js";
 import { Prisma } from "../generated/prisma/client.js";
 
 export const authRouter = Router();
@@ -19,7 +19,7 @@ const credentialsSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
-authRouter.post("/register", authLimiter, async (req, res) => {
+authRouter.post("/register", registerLimiter, async (req, res) => {
   const { email, password } = credentialsSchema.parse(req.body);
   const passwordHash = await argon2.hash(password);
 
@@ -38,7 +38,7 @@ authRouter.post("/register", authLimiter, async (req, res) => {
   }
 });
 
-authRouter.post("/login", authLimiter, async (req, res) => {
+authRouter.post("/login", loginLimiter, async (req, res) => {
   const { email, password } = credentialsSchema.parse(req.body);
 
   const user = await prisma.user.findUnique({
@@ -55,7 +55,7 @@ authRouter.post("/login", authLimiter, async (req, res) => {
 
 const refreshSchema = z.object({ refreshToken: z.string().min(1) });
 
-authRouter.post("/refresh", async (req, res) => {
+authRouter.post("/refresh", tokenLimiter, async (req, res) => {
   const { refreshToken } = refreshSchema.parse(req.body);
 
   const stored = await prisma.refreshToken.findUnique({
@@ -90,7 +90,7 @@ authRouter.get("/me", requireAuth, async (_req, res) => {
   res.json(user);
 });
 
-authRouter.post("/logout", async (req, res) => {
+authRouter.post("/logout", tokenLimiter, async (req, res) => {
   const { refreshToken } = refreshSchema.parse(req.body);
 
   await prisma.refreshToken.updateMany({
