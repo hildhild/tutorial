@@ -1,0 +1,132 @@
+# express-api
+
+[![express-api CI](https://github.com/hildhild/tutorial/actions/workflows/express-api.yml/badge.svg)](https://github.com/hildhild/tutorial/actions/workflows/express-api.yml)
+
+REST API quản lý chi tiêu cá nhân: đăng ký/đăng nhập bằng JWT, mỗi người chỉ thấy khoản chi của mình.
+
+Express 5 · TypeScript · Zod · Prisma 7 · PostgreSQL · Argon2 · Pino · node:test · Docker
+
+## Chạy nhanh bằng Docker
+
+```bash
+cp .env.example .env      # sửa JWT_SECRET: openssl rand -hex 32
+docker compose up --build -d
+curl localhost:8080/health
+```
+
+Compose chạy 3 service: `db` (Postgres), `migrate` (áp dụng migration rồi thoát), `api` (cổng 8080).
+
+## Deploy (Render)
+
+File [`render.yaml`](../render.yaml) ở gốc repo khai báo web service (Docker, thư mục `express-api`) và Postgres, region Singapore, gói free. Render tự deploy mỗi khi push thay đổi trong `express-api/`.
+
+Gói free không chạy được lệnh trước khi deploy, nên migration chạy từ máy local bằng **External Database URL** (trang database trên Render):
+
+```bash
+DATABASE_URL='<External Database URL>?sslmode=require' npx prisma migrate deploy
+```
+
+## Chạy khi phát triển
+
+Yêu cầu: Node.js 20+, Docker.
+
+```bash
+# 1. PostgreSQL ở cổng 5433, tạo 2 database: dev và test
+docker run -d --name expenses-db -e POSTGRES_PASSWORD=dev -p 5433:5432 postgres:16
+docker exec expenses-db psql -U postgres -c "create database expense_api;" -c "create database expense_api_test;"
+
+# 2. Biến môi trường
+cp .env.example .env                 # đặt JWT_SECRET
+cp .env.example .env.test            # đổi DATABASE_URL sang .../expense_api_test, NODE_ENV=test, LOG_LEVEL=silent
+
+# 3. Cài thư viện, tạo bảng
+npm install
+npm run db:migrate
+npx dotenv run -f .env.test -- npx prisma migrate deploy
+```
+
+| Lệnh | Mô tả |
+|---|---|
+| `npm run dev` | Chạy ở http://localhost:3000, tự restart khi sửa code |
+| `npm test` | Integration test (database `expense_api_test`) |
+| `npm run typecheck` | Kiểm tra kiểu TypeScript |
+| `npm run db:migrate` | Tạo và áp dụng migration sau khi sửa `prisma/schema.prisma` |
+| `npm run db:generate` | Tạo lại Prisma client |
+| `npm run build && npm start` | Build ra `dist/` rồi chạy |
+
+## Biến môi trường
+
+| Biến | Bắt buộc | Mặc định | Mô tả |
+|---|---|---|---|
+| `DATABASE_URL` | ✅ | | Chuỗi kết nối PostgreSQL |
+| `JWT_SECRET` | ✅ | | Khóa ký access token, ít nhất 32 ký tự |
+| `JWT_EXPIRES_IN` | | `900` | Thời gian sống của access token (giây) |
+| `PORT` | | `3000` | |
+| `CORS_ORIGIN` | | `http://localhost:5173` | Origin của frontend được phép gọi API |
+| `TRUST_PROXY` | | `0` | Số proxy đứng trước app (Render: `1`) để lấy đúng IP người dùng |
+| `NODE_ENV` | | `development` | `development` \| `test` \| `production` |
+| `LOG_LEVEL` | | `info` | `fatal` … `trace`, `silent` |
+
+## API
+
+Các route có 🔒 cần header `Authorization: Bearer <accessToken>`.
+
+### Auth
+
+| Method | Path | Body | Mô tả |
+|---|---|---|---|
+| POST | `/auth/register` | `{ email, password }` | Tạo tài khoản → 201. Email trùng → 409 |
+| POST | `/auth/login` | `{ email, password }` | → `{ accessToken, refreshToken, tokenType, expiresIn }` |
+| POST | `/auth/refresh` | `{ refreshToken }` | Đổi lấy cặp token mới. Token cũ bị thu hồi; dùng lại token đã thu hồi → thu hồi mọi token của user |
+| POST | `/auth/logout` | `{ refreshToken }` | Thu hồi refresh token → 204 |
+| GET | `/auth/me` 🔒 | | Thông tin người đang đăng nhập |
+
+`password` 8–128 ký tự. Access token sống 15 phút, refresh token 7 ngày. `/login` và `/register` giới hạn 5 lần / 15 phút / IP.
+
+### Expenses 🔒
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/expenses` | Danh sách → `{ data, meta: { page, limit, total, totalPages } }`. Query: `page`, `limit` (1–100, mặc định 20), `month=2026-12`, `category=food`, `sort` (`id`, `amount`, `date`; thêm `-` để giảm dần) |
+| POST | `/expenses` | `{ amount, category?, date? }` → 201. `amount` số nguyên dương; `category` mặc định `other`; `date` dạng `YYYY-MM-DD`, mặc định hôm nay (giờ VN) |
+| GET | `/expenses/:id` | Một khoản chi |
+| PUT | `/expenses/:id` | Thay toàn bộ khoản chi |
+| DELETE | `/expenses/:id` | Xóa → 204 |
+| GET | `/reports/monthly?year=2026` | Số khoản và tổng chi theo từng tháng |
+
+Khoản chi của người khác luôn trả 404.
+
+### Khác
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/health` | `{ status, db }`. Database không kết nối được → 503 |
+
+Lỗi luôn có dạng `{ "error": "..." }`: 400 (query/JSON sai), 401, 404, 409, 413, 422 (body sai), 429, 500.
+
+### Ví dụ
+
+```bash
+curl -X POST localhost:3000/auth/register -H 'Content-Type: application/json' -d '{"email":"an@mail.com","password":"matkhau123"}'
+TOKEN=$(curl -s -X POST localhost:3000/auth/login -H 'Content-Type: application/json' -d '{"email":"an@mail.com","password":"matkhau123"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).accessToken')
+
+curl -X POST localhost:3000/expenses -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"amount":50000,"category":"food"}'
+curl "localhost:3000/expenses?month=2026-12&sort=-amount" -H "Authorization: Bearer $TOKEN"
+curl "localhost:3000/reports/monthly?year=2026" -H "Authorization: Bearer $TOKEN"
+```
+
+## Cấu trúc
+
+```
+prisma/schema.prisma      Model User, Expense, RefreshToken
+prisma/migrations/        Migration SQL do Prisma tạo
+src/server.ts             Khởi động, graceful shutdown
+src/app.ts                Ghép middleware và router
+src/config.ts             Đọc và kiểm tra biến môi trường bằng Zod
+src/routes/               auth, expenses, reports
+src/middleware/           requireAuth, xử lý lỗi, rate limit
+src/lib/                  prisma, logger, HttpError, parseQuery, todayVN
+test/                     Integration test (node:test + fetch)
+Dockerfile                Multi-stage: base → deps / build → runtime
+compose.yaml              db + migrate + api
+```

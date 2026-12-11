@@ -14,6 +14,7 @@ import { errorHandler, notFound } from "./middleware/error.js";
 
 export function createApp() {
   const app = express();
+  app.set("trust proxy", config.TRUST_PROXY);
   app.use(pinoHttp({ logger }));
   app.use(helmet());
 
