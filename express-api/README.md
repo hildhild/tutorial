@@ -25,8 +25,26 @@ File [`render.yaml`](../render.yaml) ở gốc repo khai báo web service (Docke
 Gói free không chạy được lệnh trước khi deploy, nên migration chạy từ máy local bằng **External Database URL** (trang database trên Render):
 
 ```bash
-DATABASE_URL='<External Database URL>?sslmode=require' npx prisma migrate deploy
+read -s "DBURL?External Database URL: "; echo
+DATABASE_URL="${DBURL}?sslmode=require" npx prisma migrate deploy
 ```
+
+### Thứ tự khi có migration mới
+
+Render deploy ngay khi push, còn migration chạy bằng tay. Vì vậy:
+
+1. Tạo migration ở local (`npm run db:migrate`), chạy `npm test`.
+2. **Chạy migration lên database production trước** (lệnh ở trên). Lúc này code cũ vẫn đang chạy trên schema mới.
+3. Push code mới. Render build và chuyển sang code mới.
+
+Giữa bước 2 và 3, code cũ chạy trên schema mới, nên mỗi migration phải **tương thích ngược** (expand → contract):
+
+| Thay đổi | Làm sao cho an toàn |
+|---|---|
+| Thêm cột | Cho phép `null` hoặc có `@default`, vì code cũ insert không biết cột này |
+| Xóa cột | Lần 1: deploy code không còn dùng cột. Lần 2: migration xóa cột |
+| Đổi tên cột | Thêm cột mới → code ghi cả hai, đọc cột mới → copy dữ liệu → bỏ cột cũ (nhiều lần deploy) |
+| Thêm `NOT NULL` | Lần 1: thêm cột cho phép `null`, code luôn ghi giá trị. Lần 2: điền dữ liệu cũ rồi mới thêm `NOT NULL` |
 
 ## Chạy khi phát triển
 
