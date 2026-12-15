@@ -5,6 +5,8 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DATABASE_URL: z.url(),
   REDIS_URL: z.url().default("redis://localhost:6379"),
+  SMTP_URL: z.url().default("smtp://localhost:1025"),
+  MAIL_FROM: z.string().default("Expense API <no-reply@expense.local>"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.coerce.number().int().positive().default(900), // giây

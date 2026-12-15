@@ -29,7 +29,7 @@ authRouter.post("/register", registerLimiter, async (req, res) => {
       data: { email, passwordHash },
       select: { id: true, email: true, createdAt: true },
     });
-    await emailQueue.add("welcome", { userId: user.id });
+    await emailQueue.add("welcome", { userId: user.id }, { jobId: `welcome-${user.id}` });
     res.status(201).json(user);
   } catch (err) {
     // P2002 = vi phạm @unique (email đã tồn tại)

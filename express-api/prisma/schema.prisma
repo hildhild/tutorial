@@ -10,12 +10,13 @@ datasource db {
 }
 
 model User {
-  id            Int            @id @default(autoincrement())
-  email         String         @unique
-  passwordHash  String         @map("password_hash")
-  createdAt     DateTime       @default(now()) @map("created_at")
-  expenses      Expense[]
-  refreshTokens RefreshToken[]
+  id                 Int            @id @default(autoincrement())
+  email              String         @unique
+  passwordHash       String         @map("password_hash")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  welcomeEmailSentAt DateTime?      @map("welcome_email_sent_at")
+  expenses           Expense[]
+  refreshTokens      RefreshToken[]
 
   @@map("users")
 }
