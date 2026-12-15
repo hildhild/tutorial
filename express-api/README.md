@@ -13,10 +13,10 @@ Express 5 · TypeScript · Zod · Prisma 7 · PostgreSQL · Argon2 · Pino · no
 ```bash
 cp .env.example .env      # sửa JWT_SECRET: openssl rand -hex 32
 docker compose up --build -d
-curl localhost:8080/health
+curl localhost:8081/health
 ```
 
-Compose chạy 3 service: `db` (Postgres), `migrate` (áp dụng migration rồi thoát), `api` (cổng 8080).
+Compose chạy `db` (Postgres), `redis`, `migrate` (áp dụng migration rồi thoát), `api` và `nginx` (cổng 8081, chia request cho các bản `api`).
 
 ## Deploy (Render)
 
