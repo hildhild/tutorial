@@ -1,4 +1,5 @@
 import { HttpError } from "../../lib/http-error.js";
+import { clearReportCache } from "../../lib/report-cache.js";
 import { expensesRepository } from "./expenses.repository.js";
 import type { ExpenseInput, ListQuery } from "./expenses.schema.js";
 
@@ -13,6 +14,8 @@ function toJson(e: ExpenseRow) {
   };
 }
 
+const yearOf = (date: Date) => date.getUTCFullYear();
+
 function toData({ amount, category, date }: ExpenseInput) {
   return { amount, category, date: new Date(`${date}T00:00:00Z`) };
 }
@@ -26,6 +29,7 @@ async function getOwned(userId: number, id: number) {
 export const expensesService = {
   async create(userId: number, input: ExpenseInput) {
     const expense = await expensesRepository.create({ ...toData(input), userId });
+    await clearReportCache(userId, yearOf(expense.date));
     return toJson(expense);
   },
 
@@ -59,12 +63,15 @@ export const expensesService = {
   },
 
   async update(userId: number, id: number, input: ExpenseInput) {
-    await getOwned(userId, id);
-    return toJson(await expensesRepository.update(id, toData(input)));
+    const old = await getOwned(userId, id);
+    const expense = await expensesRepository.update(id, toData(input));
+    await clearReportCache(userId, yearOf(old.date), yearOf(expense.date));
+    return toJson(expense);
   },
 
   async remove(userId: number, id: number) {
-    await getOwned(userId, id);
+    const old = await getOwned(userId, id);
     await expensesRepository.delete(id);
+    await clearReportCache(userId, yearOf(old.date));
   },
 };

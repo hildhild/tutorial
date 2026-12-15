@@ -14,6 +14,7 @@ export function setupTestServer() {
 
   beforeEach(async () => {
     await prisma.$executeRaw`truncate users, expenses, refresh_tokens restart identity cascade`;
+    await redis.flushdb();
     server = createApp().listen(0);
     await once(server, "listening");
     base = `http://localhost:${(server.address() as AddressInfo).port}`;

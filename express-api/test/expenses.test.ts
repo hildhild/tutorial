@@ -115,6 +115,33 @@ test("báo cáo tháng chỉ tính khoản chi của người gọi", async () =
   });
 });
 
+test("báo cáo đúng ngay sau khi tạo, sửa (đổi năm), xóa dù đang có cache", async () => {
+  const { accessToken: token } = await registerAndLogin("an@mail.com");
+  const report = async (year: number) =>
+    (await request("GET", `/reports/monthly?year=${year}`, { token })).body.months;
+
+  const created = await request("POST", "/expenses", {
+    token,
+    body: { amount: 10000, date: "2026-03-01" },
+  });
+  const id = created.body.id;
+  assert.deepEqual(await report(2026), [{ month: "2026-03", count: 1, total: 10000 }]);
+  assert.deepEqual(await report(2025), []);
+
+  await request("POST", "/expenses", { token, body: { amount: 2000, date: "2026-03-05" } });
+  assert.deepEqual(await report(2026), [{ month: "2026-03", count: 2, total: 12000 }]);
+
+  await request("PUT", `/expenses/${id}`, {
+    token,
+    body: { amount: 50000, category: "food", date: "2025-12-31" },
+  });
+  assert.deepEqual(await report(2026), [{ month: "2026-03", count: 1, total: 2000 }]);
+  assert.deepEqual(await report(2025), [{ month: "2025-12", count: 1, total: 50000 }]);
+
+  await request("DELETE", `/expenses/${id}`, { token });
+  assert.deepEqual(await report(2025), []);
+});
+
 test("đường dẫn không tồn tại → 404 JSON", async () => {
   const res = await request("GET", "/khongco");
   assert.equal(res.status, 404);
