@@ -16,7 +16,7 @@ docker compose up --build -d
 curl localhost:8081/health
 ```
 
-Compose chạy `db` (Postgres), `redis`, `migrate` (áp dụng migration rồi thoát), `api` và `nginx` (cổng 8081, chia request cho các bản `api`).
+Compose chạy `db` (Postgres), `redis`, `migrate` (áp dụng migration rồi thoát), `api`, `worker` (xử lý job trong hàng đợi) và `nginx` (cổng 8081, chia request cho các bản `api`).
 
 ## Deploy (Render)
 
@@ -68,6 +68,7 @@ npx dotenv run -f .env.test -- npx prisma migrate deploy
 | Lệnh | Mô tả |
 |---|---|
 | `npm run dev` | Chạy ở http://localhost:3000, tự restart khi sửa code |
+| `npm run worker:dev` | Chạy worker xử lý hàng đợi (cần Redis), tự restart khi sửa code |
 | `npm test` | Integration test (database `expense_api_test`) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
 | `npm run lint` | Kiểm tra code bằng ESLint |

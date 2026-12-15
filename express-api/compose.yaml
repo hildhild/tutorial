@@ -48,6 +48,22 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  worker:
+    build: .
+    command: ["node", "dist/worker.js"]
+    environment:
+      DATABASE_URL: postgres://postgres:dev@db:5432/expense_api
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?Cần JWT_SECRET trong file .env}
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
   nginx:
     image: nginx:alpine
     ports:

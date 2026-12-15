@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { config } from "../config.js";
 import { prisma } from "../lib/prisma.js";
+import { emailQueue } from "../lib/queue.js";
 import { HttpError } from "../lib/http-error.js";
 import { requireAuth } from "../middleware/auth.js";
 import { loginLimiter, registerLimiter, tokenLimiter } from "../middleware/rate-limit.js";
@@ -28,6 +29,7 @@ authRouter.post("/register", registerLimiter, async (req, res) => {
       data: { email, passwordHash },
       select: { id: true, email: true, createdAt: true },
     });
+    await emailQueue.add("welcome", { userId: user.id });
     res.status(201).json(user);
   } catch (err) {
     // P2002 = vi phạm @unique (email đã tồn tại)
