@@ -4,6 +4,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
+import { redis } from "../src/lib/redis.js";
 
 type Options = { body?: unknown; token?: string };
 
@@ -25,6 +26,7 @@ export function setupTestServer() {
 
   after(async () => {
     await prisma.$disconnect();
+    await redis.quit();
   });
 
   async function request(method: string, path: string, { body, token }: Options = {}) {

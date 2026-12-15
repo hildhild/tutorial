@@ -12,6 +12,16 @@ services:
       timeout: 3s
       retries: 10
 
+  redis:
+    image: redis:8
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   migrate:
     build:
       context: .
@@ -29,11 +39,14 @@ services:
       - "8080:3000"
     environment:
       DATABASE_URL: postgres://postgres:dev@db:5432/expense_api
+      REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?Cần JWT_SECRET trong file .env}
       CORS_ORIGIN: http://localhost:5173
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

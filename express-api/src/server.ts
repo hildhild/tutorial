@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { config } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
+import { redis } from "./lib/redis.js";
 
 const server = createApp().listen(config.PORT, () => {
   logger.info(`Chạy tại http://localhost:${config.PORT}`);
@@ -11,6 +12,7 @@ function shutdown(signal: string) {
   logger.info(`${signal}: đang tắt server...`);
   server.close(async () => {
     await prisma.$disconnect();
+    await redis.quit();
     logger.info("Đã tắt xong");
     process.exit(0);
   });

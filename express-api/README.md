@@ -121,7 +121,8 @@ Khoản chi của người khác luôn trả 404.
 
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/health` | `{ status, db }`. Database không kết nối được → 503 |
+| GET | `/health` | Readiness: `{ status, db, redis }`. Database hoặc Redis lỗi → 503 |
+| GET | `/health/live` | Liveness: process còn chạy → `{ status: "ok" }` |
 
 Lỗi luôn có dạng `{ "error": "..." }`: 400 (query/JSON sai), 401, 404, 409, 413, 422 (body sai), 429, 500.
 
