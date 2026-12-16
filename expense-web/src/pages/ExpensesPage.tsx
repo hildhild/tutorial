@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useAsync } from "../useAsync";
 
@@ -18,6 +18,12 @@ export function ExpensesPage() {
   const query = new URLSearchParams({ page: String(page), limit: "10", sort: "-date" });
   if (month) query.set("month", month);
   const list = useAsync(() => api<ListResponse>("GET", `/expenses?${query}`), query.toString());
+  const { reload } = list;
+
+  useEffect(() => {
+    window.addEventListener("expense.created", reload);
+    return () => window.removeEventListener("expense.created", reload);
+  }, [reload]);
 
   async function save(e: FormEvent) {
     e.preventDefault();

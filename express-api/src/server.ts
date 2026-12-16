@@ -3,6 +3,7 @@ import { config } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
 import { redis } from "./lib/redis.js";
+import { closeEvents } from "./lib/events.js";
 import { emailQueue, exportQueue, summaryQueue } from "./lib/queue.js";
 
 const server = createApp().listen(config.PORT, () => {
@@ -21,6 +22,7 @@ function shutdown(signal: string) {
     process.exit(0);
   });
   server.closeIdleConnections();
+  void closeEvents();
   setTimeout(() => {
     logger.error("Quá 10 giây vẫn chưa tắt xong, buộc thoát");
     process.exit(1);

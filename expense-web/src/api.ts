@@ -78,3 +78,43 @@ export async function logout() {
   if (tokens) await api("POST", "/auth/logout", { refreshToken: tokens.refreshToken }).catch(() => {});
   auth.set(null);
 }
+
+export function listenEvents(onEvent: (type: string, data: unknown) => void) {
+  const controller = new AbortController();
+
+  async function connect() {
+    while (!controller.signal.aborted) {
+      try {
+        const res = await fetch(`${BASE}/events`, {
+          headers: { Authorization: `Bearer ${auth.get()?.accessToken}` },
+          signal: controller.signal,
+        });
+        if (res.status === 401) {
+          if (!(await refreshTokens())) return;
+          continue;
+        }
+
+        const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          const blocks = buffer.split("\n\n");
+          buffer = blocks.pop()!;
+          for (const block of blocks) {
+            const type = block.match(/^event: (.*)$/m)?.[1];
+            const data = block.match(/^data: (.*)$/m)?.[1];
+            if (type && data) onEvent(type, JSON.parse(data));
+          }
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+
+  connect();
+  return () => controller.abort();
+}

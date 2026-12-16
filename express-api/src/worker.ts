@@ -8,6 +8,7 @@ import {
 } from "./lib/queue.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
+import { redis } from "./lib/redis.js";
 import { ensureBucket } from "./lib/storage.js";
 import { sendWelcomeEmail } from "./jobs/welcome-email.js";
 import { exportCsv, markExportFailed } from "./jobs/export-csv.js";
@@ -75,6 +76,7 @@ async function shutdown(signal: string) {
   await Promise.all([emailWorker.close(), exportWorker.close(), summaryWorker.close()]);
   await summaryQueue.close();
   await prisma.$disconnect();
+  await redis.quit();
   logger.info("Đã tắt worker");
   process.exit(0);
 }

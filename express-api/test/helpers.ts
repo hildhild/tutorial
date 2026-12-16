@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
 import { redis } from "../src/lib/redis.js";
+import { closeEvents } from "../src/lib/events.js";
 import { emailQueue, exportQueue, summaryQueue } from "../src/lib/queue.js";
 
 type Options = { body?: unknown; token?: string };
@@ -22,6 +23,7 @@ export function setupTestServer() {
   });
 
   afterEach(async () => {
+    await closeEvents();
     server.close();
     await once(server, "close");
   });
@@ -53,5 +55,23 @@ export function setupTestServer() {
     return res.body as { accessToken: string; refreshToken: string };
   }
 
-  return { request, registerAndLogin };
+  async function openEvents(token: string) {
+    const res = await fetch(base + "/events", { headers: { Authorization: `Bearer ${token}` } });
+    const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let text = "";
+
+    async function waitFor(part: string) {
+      while (!text.includes(part)) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error(`Stream đóng trước khi thấy "${part}"`);
+        text += value;
+      }
+      return text;
+    }
+
+    await waitFor(": connected");
+    return { status: res.status, headers: res.headers, waitFor };
+  }
+
+  return { request, registerAndLogin, openEvents };
 }

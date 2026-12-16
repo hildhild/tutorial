@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma.js";
 import { uploadFile } from "../lib/storage.js";
+import { publishEvent } from "../lib/events.js";
 
 function csvCell(value: string | number) {
   let s = String(value);
@@ -37,12 +38,14 @@ export async function exportCsv(exportId: string) {
     where: { id: exportId },
     data: { status: "done", fileKey, finishedAt: new Date() },
   });
+  await publishEvent(exp.userId, "export.done", { id: exp.id, year: exp.year });
   return `${expenses.length} dòng → ${fileKey}`;
 }
 
 export async function markExportFailed(exportId: string, error: string) {
-  await prisma.export.update({
+  const exp = await prisma.export.update({
     where: { id: exportId },
     data: { status: "failed", error, finishedAt: new Date() },
   });
+  await publishEvent(exp.userId, "export.failed", { id: exp.id, year: exp.year, error });
 }

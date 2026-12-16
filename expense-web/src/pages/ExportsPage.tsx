@@ -28,16 +28,20 @@ export function ExportsPage() {
 
   useEffect(() => {
     if (!exportId) return;
-    let stopped = false;
-    async function poll() {
-      const data = await api<ExportInfo>("GET", `/exports/${exportId}`);
-      if (stopped) return;
-      setInfo(data);
-      if (data.status === "pending" || data.status === "processing") setTimeout(poll, 1000);
-    }
-    poll().catch((err) => setMessage((err as Error).message));
+    const load = () =>
+      api<ExportInfo>("GET", `/exports/${exportId}`)
+        .then(setInfo)
+        .catch((err) => setMessage((err as Error).message));
+    const onFinish = (e: Event) => {
+      if ((e as CustomEvent<{ id: string }>).detail.id === exportId) load();
+    };
+
+    load();
+    window.addEventListener("export.done", onFinish);
+    window.addEventListener("export.failed", onFinish);
     return () => {
-      stopped = true;
+      window.removeEventListener("export.done", onFinish);
+      window.removeEventListener("export.failed", onFinish);
     };
   }, [exportId]);
 

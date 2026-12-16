@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { HttpError } from "../../lib/http-error.js";
 import { deleteFile, downloadUrl, fileInfo, uploadUrl } from "../../lib/storage.js";
 import { clearReportCache } from "../../lib/report-cache.js";
+import { publishEvent } from "../../lib/events.js";
 import { expensesRepository } from "./expenses.repository.js";
 import {
   RECEIPT_MAX_BYTES,
@@ -45,7 +46,9 @@ export const expensesService = {
   async create(userId: number, input: ExpenseInput) {
     const expense = await expensesRepository.create({ ...toData(input), userId });
     await clearReportCache(userId, yearOf(expense.date));
-    return toJson(expense);
+    const json = toJson(expense);
+    await publishEvent(userId, "expense.created", json);
+    return json;
   },
 
   async list(userId: number, { page, limit, month, category, sort }: ListQuery) {

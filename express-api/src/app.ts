@@ -10,6 +10,7 @@ import { authRouter } from "./routes/auth.js";
 import { expensesRouter } from "./modules/expenses/expenses.routes.js";
 import { reportsRouter } from "./routes/reports.js";
 import { exportsRouter } from "./modules/exports/exports.routes.js";
+import { eventsRouter } from "./routes/events.js";
 import { requireAuth } from "./middleware/auth.js";
 import { errorHandler, notFound } from "./middleware/error.js";
 
@@ -29,6 +30,7 @@ export function createApp() {
   app.use("/expenses", requireAuth, expensesRouter);
   app.use("/reports", requireAuth, reportsRouter);
   app.use("/exports", requireAuth, exportsRouter);
+  app.use("/events", requireAuth, eventsRouter);
 
   app.use(notFound);
   app.use(errorHandler);
