@@ -8,3 +8,6 @@ expensesRouter.post("/", c.create);
 expensesRouter.get("/:id", c.get);
 expensesRouter.put("/:id", c.update);
 expensesRouter.delete("/:id", c.remove);
+expensesRouter.post("/:id/receipt/upload-url", c.receiptUploadUrl);
+expensesRouter.put("/:id/receipt", c.confirmReceipt);
+expensesRouter.get("/:id/receipt", c.receiptUrl);

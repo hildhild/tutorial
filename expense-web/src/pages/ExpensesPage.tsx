@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useAsync } from "../useAsync";
 
-export type Expense = { id: number; amount: number; category: string; date: string };
+export type Expense = { id: number; amount: number; category: string; date: string; hasReceipt: boolean };
 type ListResponse = { data: Expense[]; meta: { page: number; totalPages: number; total: number } };
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -32,6 +32,28 @@ export function ExpensesPage() {
     } catch (err) {
       setMessage((err as Error).message);
     }
+  }
+
+  async function uploadReceipt(id: number, file: File) {
+    setMessage("");
+    try {
+      const { key, uploadUrl } = await api<{ key: string; uploadUrl: string }>(
+        "POST",
+        `/expenses/${id}/receipt/upload-url`,
+        { contentType: file.type, size: file.size },
+      );
+      const put = await fetch(uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+      if (!put.ok) throw new Error(`Upload lên storage lỗi ${put.status}`);
+      await api("PUT", `/expenses/${id}/receipt`, { key });
+      list.reload();
+    } catch (err) {
+      setMessage((err as Error).message);
+    }
+  }
+
+  async function viewReceipt(id: number) {
+    const { url } = await api<{ url: string }>("GET", `/expenses/${id}/receipt`);
+    window.open(url, "_blank");
   }
 
   function edit(e: Expense) {
@@ -83,6 +105,7 @@ export function ExpensesPage() {
             <th>Ngày</th>
             <th>Danh mục</th>
             <th className="num">Số tiền</th>
+            <th>Hóa đơn</th>
             <th></th>
           </tr>
         </thead>
@@ -92,6 +115,22 @@ export function ExpensesPage() {
               <td>{e.date}</td>
               <td>{e.category}</td>
               <td className="num">{e.amount.toLocaleString("vi-VN")}</td>
+              <td className="actions">
+                {e.hasReceipt && <button onClick={() => viewReceipt(e.id)}>Xem</button>}
+                <label className="file">
+                  {e.hasReceipt ? "Đổi" : "Tải lên"}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                    onChange={(ev) => {
+                      const file = ev.target.files?.[0];
+                      if (file) uploadReceipt(e.id, file);
+                      ev.target.value = "";
+                    }}
+                  />
+                </label>
+              </td>
               <td className="actions">
                 <button onClick={() => edit(e)}>Sửa</button>
                 <button onClick={() => remove(e.id)}>Xóa</button>

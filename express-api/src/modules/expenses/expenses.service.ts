@@ -1,9 +1,23 @@
+import crypto from "node:crypto";
 import { HttpError } from "../../lib/http-error.js";
+import { deleteFile, downloadUrl, fileInfo, uploadUrl } from "../../lib/storage.js";
 import { clearReportCache } from "../../lib/report-cache.js";
 import { expensesRepository } from "./expenses.repository.js";
-import type { ExpenseInput, ListQuery } from "./expenses.schema.js";
+import {
+  RECEIPT_MAX_BYTES,
+  RECEIPT_TYPES,
+  type ExpenseInput,
+  type ListQuery,
+  type ReceiptUpload,
+} from "./expenses.schema.js";
 
-type ExpenseRow = { id: number; amount: bigint; category: string; date: Date };
+type ExpenseRow = {
+  id: number;
+  amount: bigint;
+  category: string;
+  date: Date;
+  receiptKey: string | null;
+};
 
 function toJson(e: ExpenseRow) {
   return {
@@ -11,6 +25,7 @@ function toJson(e: ExpenseRow) {
     amount: Number(e.amount),
     category: e.category,
     date: e.date.toISOString().slice(0, 10),
+    hasReceipt: e.receiptKey !== null,
   };
 }
 
@@ -73,5 +88,34 @@ export const expensesService = {
     const old = await getOwned(userId, id);
     await expensesRepository.delete(id);
     await clearReportCache(userId, yearOf(old.date));
+    if (old.receiptKey) await deleteFile(old.receiptKey);
+  },
+
+  async receiptUploadUrl(userId: number, id: number, { contentType, size }: ReceiptUpload) {
+    await getOwned(userId, id);
+    const key = `receipts/${userId}/${id}/${crypto.randomUUID()}.${RECEIPT_TYPES[contentType]}`;
+    return { key, uploadUrl: await uploadUrl(key, contentType, size), expiresIn: 300 };
+  },
+
+  async receiptUrl(userId: number, id: number) {
+    const expense = await getOwned(userId, id);
+    if (!expense.receiptKey) throw new HttpError(404, "Khoản chi chưa có hóa đơn");
+    return { url: await downloadUrl(expense.receiptKey), expiresIn: 300 };
+  },
+
+  async confirmReceipt(userId: number, id: number, key: string) {
+    const expense = await getOwned(userId, id);
+    if (!key.startsWith(`receipts/${userId}/${id}/`)) throw new HttpError(422, "key không hợp lệ");
+
+    const info = await fileInfo(key);
+    if (!info) throw new HttpError(422, "Chưa upload file lên storage");
+    if (info.size > RECEIPT_MAX_BYTES || !(info.contentType in RECEIPT_TYPES)) {
+      await deleteFile(key);
+      throw new HttpError(422, "File không đúng loại hoặc quá 5MB");
+    }
+
+    const updated = await expensesRepository.update(id, { receiptKey: key });
+    if (expense.receiptKey && expense.receiptKey !== key) await deleteFile(expense.receiptKey);
+    return toJson(updated);
   },
 };

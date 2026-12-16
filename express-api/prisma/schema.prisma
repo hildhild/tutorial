@@ -36,12 +36,13 @@ model RefreshToken {
 }
 
 model Expense {
-  id       Int      @id @default(autoincrement())
-  amount   BigInt
-  category String   @default("other")
-  date     DateTime @db.Date
-  userId   Int      @map("user_id")
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         Int      @id @default(autoincrement())
+  amount     BigInt
+  category   String   @default("other")
+  date       DateTime @db.Date
+  userId     Int      @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  receiptKey String?  @map("receipt_key")
 
   @@index([userId, date])
   @@map("expenses")

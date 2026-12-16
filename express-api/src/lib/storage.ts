@@ -1,7 +1,10 @@
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  HeadObjectCommand,
+  PutBucketCorsCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -27,17 +30,54 @@ export async function ensureBucket() {
   } catch {
     await s3.send(new CreateBucketCommand({ Bucket }));
   }
+
+  await s3.send(
+    new PutBucketCorsCommand({
+      Bucket,
+      CORSConfiguration: {
+        CORSRules: [
+          {
+            AllowedOrigins: [config.CORS_ORIGIN],
+            AllowedMethods: ["GET", "PUT"],
+            AllowedHeaders: ["*"],
+            MaxAgeSeconds: 3600,
+          },
+        ],
+      },
+    }),
+  );
 }
 
 export async function uploadFile(key: string, body: string | Buffer, contentType: string) {
   await s3.send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: contentType }));
 }
 
-export function downloadUrl(key: string, filename: string, expiresIn = 300) {
+export function uploadUrl(key: string, contentType: string, size: number, expiresIn = 300) {
+  const command = new PutObjectCommand({ Bucket, Key: key, ContentType: contentType, ContentLength: size });
+  return getSignedUrl(publicS3, command, {
+    expiresIn,
+    signableHeaders: new Set(["content-type", "content-length"]),
+  });
+}
+
+export async function fileInfo(key: string) {
+  try {
+    const head = await s3.send(new HeadObjectCommand({ Bucket, Key: key }));
+    return { size: head.ContentLength ?? 0, contentType: head.ContentType ?? "" };
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteFile(key: string) {
+  await s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
+}
+
+export function downloadUrl(key: string, filename?: string, expiresIn = 300) {
   const command = new GetObjectCommand({
     Bucket,
     Key: key,
-    ResponseContentDisposition: `attachment; filename="${filename}"`,
+    ResponseContentDisposition: filename ? `attachment; filename="${filename}"` : undefined,
   });
   return getSignedUrl(publicS3, command, { expiresIn });
 }

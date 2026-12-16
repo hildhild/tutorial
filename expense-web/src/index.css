@@ -20,3 +20,5 @@ th, td { padding: 6px 8px; border-bottom: 1px solid #eee; text-align: left; }
 .bar-cell { width: 50%; }
 .bar { height: 12px; background: #6a7fdb; border-radius: 3px; }
 .error { color: #c0392b; }
+label.file { display: inline-block; margin-left: 4px; padding: 6px 10px; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; background: #fff; }
+label.file:hover { background: #eef; }

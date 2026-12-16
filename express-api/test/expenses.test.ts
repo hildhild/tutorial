@@ -36,7 +36,7 @@ test("PUT và DELETE của chính mình", async () => {
     body: { amount: 5000, category: "food", date: "2026-12-01" },
   });
   assert.equal(updated.status, 200);
-  assert.deepEqual(updated.body, { id: created.id, amount: 5000, category: "food", date: "2026-12-01" });
+  assert.deepEqual(updated.body, { id: created.id, amount: 5000, category: "food", date: "2026-12-01", hasReceipt: false });
 
   assert.equal((await request("DELETE", `/expenses/${created.id}`, { token })).status, 204);
   assert.equal((await request("GET", `/expenses/${created.id}`, { token })).status, 404);

@@ -15,7 +15,18 @@ export const listQuerySchema = z.object({
   sort: z.enum(["id", "-id", "amount", "-amount", "date", "-date"]).default("id"),
 });
 
+export const RECEIPT_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
+
+export const receiptUploadSchema = z.object({
+  contentType: z.enum(Object.keys(RECEIPT_TYPES) as (keyof typeof RECEIPT_TYPES)[]),
+  size: z.number().int().positive().max(RECEIPT_MAX_BYTES),
+});
+
+export const receiptConfirmSchema = z.object({ key: z.string().min(1) });
+
 export const idSchema = z.coerce.number().int().positive().max(2_147_483_647);
 
 export type ExpenseInput = z.output<typeof expenseSchema>;
 export type ListQuery = z.output<typeof listQuerySchema>;
+export type ReceiptUpload = z.output<typeof receiptUploadSchema>;
