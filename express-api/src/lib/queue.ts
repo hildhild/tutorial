@@ -15,3 +15,6 @@ export const emailQueue = new Queue<EmailJob>("email", { connection, defaultJobO
 
 export type ExportJob = { exportId: string };
 export const exportQueue = new Queue<ExportJob>("export", { connection, defaultJobOptions });
+
+export type SummaryJob = { userId?: number; month?: string };
+export const summaryQueue = new Queue<SummaryJob>("summary", { connection, defaultJobOptions });

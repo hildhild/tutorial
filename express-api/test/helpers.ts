@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
 import { redis } from "../src/lib/redis.js";
-import { emailQueue, exportQueue } from "../src/lib/queue.js";
+import { emailQueue, exportQueue, summaryQueue } from "../src/lib/queue.js";
 
 type Options = { body?: unknown; token?: string };
 
@@ -31,6 +31,7 @@ export function setupTestServer() {
     await redis.quit();
     await emailQueue.close();
     await exportQueue.close();
+    await summaryQueue.close();
   });
 
   async function request(method: string, path: string, { body, token }: Options = {}) {

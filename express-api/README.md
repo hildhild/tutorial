@@ -69,6 +69,7 @@ npx dotenv run -f .env.test -- npx prisma migrate deploy
 |---|---|
 | `npm run dev` | Chạy ở http://localhost:3000, tự restart khi sửa code |
 | `npm run worker:dev` | Chạy worker xử lý hàng đợi (cần Redis), tự restart khi sửa code |
+| `npm run summary:run [YYYY-MM]` | Gửi email tổng kết tháng ngay (mặc định tháng trước), cần worker đang chạy |
 | `npm test` | Integration test (database `expense_api_test`) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
 | `npm run lint` | Kiểm tra code bằng ESLint |

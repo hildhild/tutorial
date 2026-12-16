@@ -3,7 +3,7 @@ import { config } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
 import { redis } from "./lib/redis.js";
-import { emailQueue, exportQueue } from "./lib/queue.js";
+import { emailQueue, exportQueue, summaryQueue } from "./lib/queue.js";
 
 const server = createApp().listen(config.PORT, () => {
   logger.info(`Chạy tại http://localhost:${config.PORT}`);
@@ -16,6 +16,7 @@ function shutdown(signal: string) {
     await redis.quit();
     await emailQueue.close();
     await exportQueue.close();
+    await summaryQueue.close();
     logger.info("Đã tắt xong");
     process.exit(0);
   });
