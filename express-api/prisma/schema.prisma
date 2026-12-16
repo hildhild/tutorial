@@ -17,6 +17,7 @@ model User {
   welcomeEmailSentAt DateTime?      @map("welcome_email_sent_at")
   expenses           Expense[]
   refreshTokens      RefreshToken[]
+  exports            Export[]
 
   @@map("users")
 }
@@ -44,4 +45,26 @@ model Expense {
 
   @@index([userId, date])
   @@map("expenses")
+}
+
+enum ExportStatus {
+  pending
+  processing
+  done
+  failed
+}
+
+model Export {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     Int          @map("user_id")
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year       Int
+  status     ExportStatus @default(pending)
+  fileKey    String?      @map("file_key")
+  error      String?
+  createdAt  DateTime     @default(now()) @map("created_at")
+  finishedAt DateTime?    @map("finished_at")
+
+  @@index([userId])
+  @@map("exports")
 }

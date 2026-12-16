@@ -7,6 +7,11 @@ const envSchema = z.object({
   REDIS_URL: z.url().default("redis://localhost:6379"),
   SMTP_URL: z.url().default("smtp://localhost:1025"),
   MAIL_FROM: z.string().default("Expense API <no-reply@expense.local>"),
+  S3_ENDPOINT: z.url().default("http://localhost:9000"),
+  S3_PUBLIC_ENDPOINT: z.url().default("http://localhost:9000"),
+  S3_BUCKET: z.string().default("expense-api"),
+  S3_ACCESS_KEY: z.string().default("devaccess"),
+  S3_SECRET_KEY: z.string().default("devsecret123"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.coerce.number().int().positive().default(900), // giây

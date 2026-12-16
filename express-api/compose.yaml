@@ -1,3 +1,13 @@
+x-app-env: &app-env
+  DATABASE_URL: postgres://postgres:dev@db:5432/expense_api
+  REDIS_URL: redis://redis:6379
+  SMTP_URL: smtp://mailpit:1025
+  S3_ENDPOINT: http://s3:9000
+  S3_PUBLIC_ENDPOINT: http://localhost:9000
+  S3_ACCESS_KEY: devaccess
+  S3_SECRET_KEY: devsecret123
+  JWT_SECRET: ${JWT_SECRET:?Cần JWT_SECRET trong file .env}
+
 services:
   db:
     image: postgres:16
@@ -28,6 +38,20 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  s3:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: devaccess
+      RUSTFS_SECRET_KEY: devsecret123
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - s3data:/data
+
   migrate:
     build:
       context: .
@@ -42,9 +66,7 @@ services:
   api:
     build: .
     environment:
-      DATABASE_URL: postgres://postgres:dev@db:5432/expense_api
-      REDIS_URL: redis://redis:6379
-      JWT_SECRET: ${JWT_SECRET:?Cần JWT_SECRET trong file .env}
+      <<: *app-env
       CORS_ORIGIN: http://localhost:5173
       TRUST_PROXY: 1
     depends_on:
@@ -57,11 +79,7 @@ services:
   worker:
     build: .
     command: ["node", "dist/worker.js"]
-    environment:
-      DATABASE_URL: postgres://postgres:dev@db:5432/expense_api
-      REDIS_URL: redis://redis:6379
-      SMTP_URL: smtp://mailpit:1025
-      JWT_SECRET: ${JWT_SECRET:?Cần JWT_SECRET trong file .env}
+    environment: *app-env
     healthcheck:
       disable: true
     depends_on:
@@ -70,6 +88,8 @@ services:
       redis:
         condition: service_healthy
       mailpit:
+        condition: service_started
+      s3:
         condition: service_started
     restart: unless-stopped
 
@@ -85,3 +105,4 @@ services:
 
 volumes:
   pgdata:
+  s3data:
