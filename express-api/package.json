@@ -10,6 +10,7 @@
     "worker:dev": "tsx watch --env-file=.env src/worker.ts",
     "worker": "node --env-file=.env dist/worker.js",
     "summary:run": "tsx --env-file=.env src/scripts/run-summary.ts",
+    "seed:expenses": "tsx --env-file=.env src/scripts/seed-expenses.ts",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "typecheck": "tsc",

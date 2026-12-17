@@ -16,7 +16,7 @@ function limiter(
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { error },
-    skip: () => config.NODE_ENV === "test",
+    skip: () => config.NODE_ENV === "test" || config.RATE_LIMIT_DISABLED,
     store: new RedisStore({
       prefix: `rl:${name}:`,
       sendCommand: (command: string, ...args: string[]) =>

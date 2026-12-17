@@ -12,4 +12,8 @@ export default defineConfig(
       "@typescript-eslint/no-namespace": ["error", { allowDeclarations: true }],
     },
   },
+  {
+    files: ["load/**/*.js"],
+    languageOptions: { globals: { __ENV: "readonly" } },
+  },
 );

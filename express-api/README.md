@@ -70,6 +70,7 @@ npx dotenv run -f .env.test -- npx prisma migrate deploy
 | `npm run dev` | Chạy ở http://localhost:3000, tự restart khi sửa code |
 | `npm run worker:dev` | Chạy worker xử lý hàng đợi (cần Redis), tự restart khi sửa code |
 | `npm run summary:run [YYYY-MM]` | Gửi email tổng kết tháng ngay (mặc định tháng trước), cần worker đang chạy |
+| `npm run seed:expenses [số dòng]` | Tạo user `loadtest@mail.com` / `matkhau123` với 200.000 khoản chi năm 2026 (chạy lại sẽ xóa và tạo lại) |
 | `npm test` | Integration test (database `expense_api_test`) |
 | `npm run typecheck` | Kiểm tra kiểu TypeScript |
 | `npm run lint` | Kiểm tra code bằng ESLint |
@@ -90,6 +91,8 @@ npx dotenv run -f .env.test -- npx prisma migrate deploy
 | `NODE_ENV` | | `development` | `development` \| `test` \| `production` |
 | `LOG_LEVEL` | | `info` | `fatal` … `trace`, `silent` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | | | Bật tracing, gửi trace tới địa chỉ này (Jaeger: `http://localhost:4318`). Bỏ trống = tắt |
+| `RATE_LIMIT_DISABLED` | | `false` | `true` = tắt rate limit (chỉ dùng khi đo tải ở máy) |
+| `REPORT_CACHE_TTL` | | `300` | Thời gian cache báo cáo (giây), `0` = tắt cache |
 
 ## Tracing (OpenTelemetry + Jaeger)
 
@@ -102,6 +105,33 @@ npm run dev
 Mở http://localhost:16686, chọn service `expense-api`. Với `GET /reports/monthly`:
 - Cache miss: `redis get` → `prisma` → `pg.query SELECT` → `redis set`.
 - Cache hit: chỉ có `redis get`, không chạm tới Postgres.
+
+## Đo tải (k6)
+
+Kịch bản [load/report.js](load/report.js): 20 người dùng ảo gọi liên tục `GET /reports/monthly?year=2026` trong 30 giây. Ngưỡng: lỗi < 1%, p95 < 200ms.
+
+```bash
+brew install k6
+npm run seed:expenses
+npm run build
+
+# Trước: tắt cache
+RATE_LIMIT_DISABLED=true REPORT_CACHE_TTL=0 OTEL_EXPORTER_OTLP_ENDPOINT= LOG_LEVEL=warn npm start
+k6 run load/report.js
+
+# Sau: bật cache (mặc định 5 phút)
+RATE_LIMIT_DISABLED=true OTEL_EXPORTER_OTLP_ENDPOINT= LOG_LEVEL=warn npm start
+k6 run load/report.js
+```
+
+Kết quả trên máy dev (MacBook, Postgres và Redis chạy trong Docker, 200.000 khoản chi):
+
+| | p95 | Trung bình | Request/giây | Ngưỡng p95 < 200ms |
+|---|---|---|---|---|
+| Không cache | 261.66ms | 198.43ms | ~100 | ✗ |
+| Có cache Redis | 2.59ms | 1.94ms | ~9.989 | ✓ |
+
+Cache giảm p95 khoảng 100 lần và tăng thông lượng khoảng 100 lần. Request chậm nhất khi có cache (~267ms) là các request đầu tiên, lúc cache còn trống phải query Postgres.
 
 ## API
 

@@ -17,6 +17,8 @@ const envSchema = z.object({
   JWT_EXPIRES_IN: z.coerce.number().int().positive().default(900), // giây
   CORS_ORIGIN: z.url().default("http://localhost:5173"),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  RATE_LIMIT_DISABLED: z.stringbool().default(false),
+  REPORT_CACHE_TTL: z.coerce.number().int().min(0).default(300), // giây, 0 = tắt cache
 });
 
 const parsed = envSchema.safeParse(process.env);
