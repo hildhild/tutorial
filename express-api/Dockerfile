@@ -11,7 +11,7 @@ RUN npm ci --omit=dev
 FROM base AS build
 RUN npm ci
 COPY . .
-RUN DATABASE_URL=postgres://build:build@localhost/build npx prisma generate && npm run build
+RUN DATABASE_URL=postgres://build:build@localhost/build npx prisma generate --generator client && npm run build
 
 FROM node:24-slim AS runtime
 WORKDIR /app
