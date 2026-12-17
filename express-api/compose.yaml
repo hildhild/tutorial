@@ -52,6 +52,12 @@ services:
     volumes:
       - s3data:/data
 
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
+
   migrate:
     build:
       context: .
@@ -69,6 +75,7 @@ services:
       <<: *app-env
       CORS_ORIGIN: http://localhost:5173
       TRUST_PROXY: 1
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     depends_on:
       migrate:
         condition: service_completed_successfully

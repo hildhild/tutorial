@@ -89,6 +89,19 @@ npx dotenv run -f .env.test -- npx prisma migrate deploy
 | `TRUST_PROXY` | | `0` | Số proxy đứng trước app (Render: `1`) để lấy đúng IP người dùng |
 | `NODE_ENV` | | `development` | `development` \| `test` \| `production` |
 | `LOG_LEVEL` | | `info` | `fatal` … `trace`, `silent` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | | | Bật tracing, gửi trace tới địa chỉ này (Jaeger: `http://localhost:4318`). Bỏ trống = tắt |
+
+## Tracing (OpenTelemetry + Jaeger)
+
+```bash
+docker compose up -d jaeger
+echo 'OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318' >> .env
+npm run dev
+```
+
+Mở http://localhost:16686, chọn service `expense-api`. Với `GET /reports/monthly`:
+- Cache miss: `redis get` → `prisma` → `pg.query SELECT` → `redis set`.
+- Cache hit: chỉ có `redis get`, không chạm tới Postgres.
 
 ## API
 
